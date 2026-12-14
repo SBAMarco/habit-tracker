@@ -17,10 +17,14 @@ The page looks for a word in the title. Capital letters do not matter. A title t
 | meditat (as in meditation) | 5-10 min no-phone meditation when I wake up |
 | bank | Check bank accounts |
 | gym or workout | Gym / training |
+| mission | 📜 Read mission statement (counts from Dec 14) |
 | read | Read one page of a book |
 | cook or meal | Home-cooked meal |
 | clean or porn | Stay clean |
 | sav (as in savings) or deposit | Put away $690-700, for that week's Wednesday |
+| the full name of a habit you added in the Add tab | That added habit, if it is scheduled that day |
+
+A title with "mission" in it always goes to Read mission statement, even though it also says "read". Habits you added yourself are checked next, when the title contains the habit's full name, for example a reminder named "Drink water" checks the added habit "Drink water".
 
 One reminder should be about one habit. Put these reminders in one list, for example a list named Habits.
 

@@ -504,6 +504,41 @@
   .corrupt { display: flex; flex-direction: column; gap: 12px; }
   .corrupt h1 { font-size: 28px; }
   .corrupt textarea { min-height: 220px; }
+
+  .tabs { display: flex; gap: 6px; margin: 16px 0 0; padding: 4px; border-radius: 14px; background: var(--line); }
+  .tab { flex: 1; min-height: 42px; border-radius: 11px; text-align: center; font-weight: 600; color: var(--muted); }
+  .tab.is-active { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+  .emoji { flex: 0 0 auto; font-size: 20px; line-height: 1; }
+  .habit-row { display: flex; align-items: stretch; }
+  .habit-row .habit { flex: 1; }
+  .habit-edit { flex: 0 0 52px; text-align: center; color: var(--accent); font-size: 14px; font-weight: 600; }
+  .field { display: block; padding: 12px; }
+  .field-label { display: block; margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
+  .field input[type="text"] {
+    width: 100%; min-height: 46px; border-radius: 12px; border: 1px solid var(--line);
+    background: var(--bg); color: var(--ink); padding: 8px 12px; font: inherit; font-size: 17px;
+  }
+  .field input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .emoji-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .emoji-pick { width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); text-align: center; font-size: 20px; }
+  .emoji-pick.is-on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .seg { display: flex; gap: 6px; }
+  .seg button, .wd-pick button {
+    min-height: 42px; border-radius: 11px; border: 1px solid var(--line); background: var(--bg);
+    text-align: center; font-weight: 600; font-size: 15px;
+  }
+  .seg button { flex: 1; }
+  .wd-pick { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-top: 8px; }
+  .wd-pick button { font-size: 13px; padding: 0; }
+  .seg button.is-on, .wd-pick button.is-on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .form-actions { display: flex; gap: 8px; padding: 12px; }
+  .form-actions .btn { flex: 1; }
+  .form-actions .btn.danger { color: var(--danger); flex: 0 0 34%; }
+  .manage { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 10px 12px; }
+  .manage:active { background: var(--press); }
+  .manage-edit { color: var(--accent); font-size: 14px; font-weight: 600; }
+  .empty { padding: 14px 12px; color: var(--muted); font-size: 14.5px; }
+  .cell.is-off { opacity: 0.25; }
   [hidden] { display: none !important; }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
@@ -547,7 +582,8 @@
     { id: 'gym', label: 'Gym / training', short: 'Gym' },
     { id: 'read', label: 'Read one page of a book', short: 'Read' },
     { id: 'cook', label: 'Home-cooked meal', short: 'Cook' },
-    { id: 'clean', label: 'Stay clean', short: 'Clean' }
+    { id: 'clean', label: 'Stay clean', short: 'Clean' },
+    { id: 'mission', label: 'Read mission statement', short: 'Mission', emoji: '📜', from: '2026-12-14' }
   ];
   var SAVINGS = [
     { date: '2026-12-09', weekStart: '2026-12-03' },
@@ -568,6 +604,112 @@
   var memoryOnly = false;
   var corruptRaw = '';
   var app = document.getElementById('app');
+  var tab = 'today';
+  var editingId = null;
+  var form = null;
+  var formError = '';
+
+  // ---- Habits: built-in + custom (build habit-add-v2) ----
+  var MISSION_FROM = '2026-12-14';
+  var HABIT_POOL = 60;
+  var PERFECT_BONUS = 40;
+  var ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
+
+  function customList() {
+    return state && Array.isArray(state.custom) ? state.custom : [];
+  }
+
+  function findCustom(id) {
+    var list = customList();
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return null;
+  }
+
+  function shortName(name) {
+    var s = String(name || '').trim();
+    return s.length > 12 ? s.slice(0, 11).trim() + '…' : s;
+  }
+
+  // Every habit, including deleted custom ones (their past checks still count).
+  function allHabits() {
+    var out = HABITS.slice();
+    var list = customList();
+    for (var i = 0; i < list.length; i++) {
+      var c = list[i];
+      out.push({ id: c.id, label: c.name, short: shortName(c.name), emoji: c.emoji || '', custom: true, def: c });
+    }
+    return out;
+  }
+
+  function findHabit(id) {
+    var all = allHabits();
+    for (var i = 0; i < all.length; i++) if (all[i].id === id) return all[i];
+    return null;
+  }
+
+  function daysAt(c, date) {
+    var days = c.days;
+    var hist = c.history || [];
+    for (var i = 0; i < hist.length; i++) if (date <= hist[i].until) { days = hist[i].days; break; }
+    return days;
+  }
+
+  // Is this habit scheduled (and counted) on this date?
+  function habitActiveOn(h, date) {
+    if (!h || date < START || date > END) return false;
+    if (!h.custom) return !h.from || date >= h.from;
+    var c = h.def;
+    if (date < c.added) return false;
+    if (c.deleted && date >= c.deleted) return false;
+    var days = daysAt(c, date);
+    if (!days) return true;
+    return days.indexOf(splitISO(date).wd) !== -1;
+  }
+
+  function activeHabits(date) {
+    var all = allHabits();
+    var out = [];
+    for (var i = 0; i < all.length; i++) if (habitActiveOn(all[i], date)) out.push(all[i]);
+    return out;
+  }
+
+  function isPerfectDay(date) {
+    var act = activeHabits(date);
+    if (!act.length) return false;
+    for (var i = 0; i < act.length; i++) if (!dailyOn(date, act[i].id)) return false;
+    return true;
+  }
+
+  function scheduleText(days) {
+    if (!days || days.length === 7) return 'Every day';
+    var order = [1, 2, 3, 4, 5, 6, 0];
+    var names = [];
+    for (var i = 0; i < order.length; i++) if (days.indexOf(order[i]) !== -1) names.push(WEEKDAYS_SHORT[order[i]]);
+    return names.join(', ');
+  }
+
+  function newCustomId() {
+    var ids = {};
+    var list = customList();
+    for (var i = 0; i < list.length; i++) ids[list[i].id] = true;
+    var id;
+    do { id = 'c' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36); } while (ids[id]);
+    return id;
+  }
+
+  function cleanDays(days) {
+    if (days == null) return null;
+    if (!Array.isArray(days)) return undefined;
+    var out = [];
+    for (var i = 0; i < days.length; i++) {
+      var d = days[i];
+      if (typeof d !== 'number' || d % 1 !== 0 || d < 0 || d > 6) return undefined;
+      if (out.indexOf(d) === -1) out.push(d);
+    }
+    if (!out.length) return undefined;
+    out.sort(function (a, b) { return a - b; });
+    return out.length === 7 ? null : out;
+  }
 
   function pad(n) { return String(n).padStart(2, '0'); }
 
@@ -654,9 +796,10 @@
   }
 
   function dayScore(date) {
+    var act = activeHabits(date);
     var done = 0;
-    for (var i = 0; i < HABITS.length; i++) if (dailyOn(date, HABITS[i].id)) done++;
-    return { done: done, total: HABITS.length };
+    for (var i = 0; i < act.length; i++) if (dailyOn(date, act[i].id)) done++;
+    return { done: done, total: act.length };
   }
 
   function isWindowWednesday(date) {
@@ -666,12 +809,15 @@
   }
 
   function pointsFor(date) {
-    var habits = dayScore(date).done;
-    var habitPts = habits * 10;
-    var perfect = habits === HABITS.length ? 40 : 0;
+    var sc = dayScore(date);
+    var habits = sc.done;
+    var allDone = sc.total > 0 && habits === sc.total;
+    var habitPts = sc.total ? (allDone ? HABIT_POOL : Math.min(HABIT_POOL - 1, Math.round(HABIT_POOL * habits / sc.total))) : 0;
+    var perfect = allDone ? PERFECT_BONUS : 0;
     var savings = isWindowWednesday(date) && state.weekly[date] === true ? 50 : 0;
     return {
       habits: habits,
+      total: sc.total,
       habitPts: habitPts,
       perfect: perfect,
       base: habitPts + perfect,
@@ -692,7 +838,7 @@
     var n = 0;
     var d = addDays(today, -1);
     while (n < 22 && d >= START && d <= END) {
-      if (dayScore(d).done !== HABITS.length) break;
+      if (!isPerfectDay(d)) break;
       n++;
       d = addDays(d, -1);
     }
@@ -764,20 +910,27 @@
     if (today < START || end < START) return { done: 0, total: 0, pct: 0 };
     var days = eachDay(START, end);
     var done = 0;
+    var total = 0;
     for (var i = 0; i < days.length; i++) {
-      for (var h = 0; h < HABITS.length; h++) if (dailyOn(days[i], HABITS[h].id)) done++;
+      var sc = dayScore(days[i]);
+      done += sc.done;
+      total += sc.total;
     }
-    var total = days.length * HABITS.length;
     return { done: done, total: total, pct: total ? Math.round((100 * done) / total) : 0 };
   }
 
   function currentStreak(id, today) {
+    var h = findHabit(id);
     var end = today > END ? END : today;
     if (end < START) return 0;
-    if (!dailyOn(end, id)) end = addDays(end, -1);
+    var sched = [];
+    for (var d = START; d <= end; d = addDays(d, 1)) if (habitActiveOn(h, d)) sched.push(d);
+    var i = sched.length - 1;
+    // Today (or the latest scheduled day) still open does not break the streak.
+    if (i >= 0 && !dailyOn(sched[i], id)) i--;
     var n = 0;
-    for (var d = end; d >= START; d = addDays(d, -1)) {
-      if (!dailyOn(d, id)) break;
+    for (; i >= 0; i--) {
+      if (!dailyOn(sched[i], id)) break;
       n++;
     }
     return n;
@@ -786,8 +939,9 @@
   function bestStreak(id, today) {
     var end = today > END ? END : today;
     if (end < START) return 0;
+    var h = findHabit(id);
     var best = 0, run = 0;
-    var days = eachDay(START, end);
+    var days = eachDay(START, end).filter(function (d) { return habitActiveOn(h, d); });
     for (var i = 0; i < days.length; i++) {
       if (dailyOn(days[i], id)) {
         run++;
@@ -814,7 +968,7 @@
     if (!data || typeof data !== 'object' || Array.isArray(data)) return { error: 'Backup must be a JSON object.' };
     var keys = Object.keys(data);
     for (var i = 0; i < keys.length; i++) {
-      if (keys[i] !== 'version' && keys[i] !== 'daily' && keys[i] !== 'weekly') {
+      if (keys[i] !== 'version' && keys[i] !== 'daily' && keys[i] !== 'weekly' && keys[i] !== 'custom') {
         return { error: 'Unexpected field "' + keys[i] + '".' };
       }
     }
@@ -825,8 +979,42 @@
     if (data.weekly != null && (typeof data.weekly !== 'object' || Array.isArray(data.weekly))) {
       return { error: 'Weekly savings must be an object.' };
     }
+    var custom = [];
+    var customIds = {};
+    if (data.custom != null) {
+      if (!Array.isArray(data.custom)) return { error: 'Custom habits must be a list.' };
+      if (data.custom.length > 200) return { error: 'Too many custom habits.' };
+      for (var c = 0; c < data.custom.length; c++) {
+        var item = data.custom[c];
+        if (!item || typeof item !== 'object' || Array.isArray(item)) return { error: 'A custom habit is not valid.' };
+        if (typeof item.id !== 'string' || !/^c[a-z0-9]{1,40}$/.test(item.id) || customIds[item.id]) return { error: 'A custom habit has a bad id.' };
+        if (typeof item.name !== 'string' || !item.name.trim() || item.name.length > 80) return { error: 'A custom habit needs a name.' };
+        if (item.emoji != null && (typeof item.emoji !== 'string' || item.emoji.length > 16)) return { error: 'A custom habit has a bad emoji.' };
+        if (typeof item.added !== 'string' || !splitISO(item.added)) return { error: 'A custom habit has a bad added date.' };
+        if (item.deleted != null && (typeof item.deleted !== 'string' || !splitISO(item.deleted))) return { error: 'A custom habit has a bad deleted date.' };
+        var days = cleanDays(item.days);
+        if (days === undefined) return { error: 'A custom habit has a bad schedule.' };
+        var history = [];
+        if (item.history != null) {
+          if (!Array.isArray(item.history)) return { error: 'A custom habit has a bad schedule history.' };
+          for (var q = 0; q < item.history.length; q++) {
+            var hq = item.history[q];
+            if (!hq || typeof hq !== 'object' || typeof hq.until !== 'string' || !splitISO(hq.until)) return { error: 'A custom habit has a bad schedule history.' };
+            var hd = cleanDays(hq.days);
+            if (hd === undefined) return { error: 'A custom habit has a bad schedule history.' };
+            history.push({ until: hq.until, days: hd });
+          }
+        }
+        var entry = { id: item.id, name: item.name.trim(), emoji: item.emoji || '', added: item.added, days: days };
+        if (item.deleted) entry.deleted = item.deleted;
+        if (history.length) entry.history = history;
+        custom.push(entry);
+        customIds[item.id] = true;
+      }
+    }
     var habitIds = {};
     for (var h = 0; h < HABITS.length; h++) habitIds[HABITS[h].id] = true;
+    Object.keys(customIds).forEach(function (k) { habitIds[k] = true; });
     var daily = {};
     var dailyIn = data.daily || {};
     var dates = Object.keys(dailyIn);
@@ -860,7 +1048,7 @@
       if (typeof weeklyIn[wd] !== 'boolean') return { error: 'Savings for ' + wd + ' must be true or false.' };
       if (weeklyIn[wd]) weekly[wd] = true;
     }
-    return { state: { version: 1, daily: daily, weekly: weekly } };
+    return { state: { version: 1, daily: daily, weekly: weekly, custom: custom } };
   }
 
   function parseBackup(text) {
@@ -877,16 +1065,23 @@
       var date = dates[i];
       if (date < START || date > END) continue;
       var row = {};
-      for (var h = 0; h < HABITS.length; h++) {
-        if (state.daily[date] && state.daily[date][HABITS[h].id] === true) row[HABITS[h].id] = true;
+      var all = allHabits();
+      for (var h = 0; h < all.length; h++) {
+        if (state.daily[date] && state.daily[date][all[h].id] === true) row[all[h].id] = true;
       }
+      // Keep any stored check whose habit is no longer listed, so nothing is lost.
+      var stored = state.daily[date] || {};
+      Object.keys(stored).forEach(function (k) { if (stored[k] === true) row[k] = true; });
       if (Object.keys(row).length) daily[date] = row;
     }
     var weekly = {};
     for (var s = 0; s < SAVINGS.length; s++) {
       if (state.weekly[SAVINGS[s].date] === true) weekly[SAVINGS[s].date] = true;
     }
-    return { version: 1, daily: daily, weekly: weekly };
+    var out = { version: 1, daily: daily, weekly: weekly };
+    var list = customList();
+    if (list.length) out.custom = JSON.parse(JSON.stringify(list));
+    return out;
   }
 
   function persist() {
@@ -942,6 +1137,7 @@
   }
 
   var REMINDER_MATCHES = [
+    { keys: ['mission'], kind: 'daily', id: 'mission' },
     { keys: ['meditat'], kind: 'daily', id: 'meditate' },
     { keys: ['bank'], kind: 'daily', id: 'bank' },
     { keys: ['gym', 'workout'], kind: 'daily', id: 'gym' },
@@ -959,9 +1155,32 @@
     return null;
   }
 
+  function normText(s) {
+    return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  }
+
+  // Custom habits match when the reminder title contains the habit's name.
+  function matchCustom(title) {
+    var text = ' ' + normText(title) + ' ';
+    if (text.trim() === '') return null;
+    var list = customList();
+    var best = null;
+    for (var i = 0; i < list.length; i++) {
+      var c = list[i];
+      if (c.deleted) continue;
+      var name = normText(c.name);
+      if (!name) continue;
+      if (text.indexOf(' ' + name + ' ') !== -1 && (!best || name.length > normText(best.name).length)) best = c;
+    }
+    return best ? { kind: 'daily', id: best.id } : null;
+  }
+
   function matchReminder(title) {
     var text = String(title || '').toLowerCase();
     if (!text.trim()) return null;
+    if (text.indexOf('mission') !== -1) return { kind: 'daily', id: 'mission' };
+    var customHit = matchCustom(title);
+    if (customHit) return customHit;
     for (var i = 0; i < REMINDER_MATCHES.length; i++) {
       var rule = REMINDER_MATCHES[i];
       for (var k = 0; k < rule.keys.length; k++) {
@@ -1012,6 +1231,7 @@
         continue;
       }
       if (date < START || date > END) continue;
+      if (!habitActiveOn(findHabit(rule.id), date)) continue;
       if (!state.daily[date]) state.daily[date] = {};
       state.daily[date][rule.id] = true;
       matched++;
@@ -1022,15 +1242,20 @@
       followToday = date === todayISO();
     }
     stripReminderQuery();
+    tab = 'today';
     return 'Imported ' + matched + ' from Reminders';
   }
 
   function habitButton(h, future) {
     var on = dailyOn(selected, h.id);
+    var emoji = h.emoji ? '<span class="emoji" aria-hidden="true">' + esc(h.emoji) + '</span>' : '';
+    var edit = h.custom && !h.def.deleted ? '<button type="button" class="habit-edit" data-edit="' + h.id + '" aria-label="' + esc('Edit ' + h.label) + '">Edit</button>' : '';
     var flash = freshKey === 'd:' + h.id && on;
-    return '<button type="button" class="habit' + (flash ? ' flash' : '') + '" data-check="' + h.id + '" aria-pressed="' + (on ? 'true' : 'false') + '"' + (future ? ' disabled' : '') + '>' +
+    var btn = '<button type="button" class="habit' + (flash ? ' flash' : '') + '" data-check="' + h.id + '" aria-pressed="' + (on ? 'true' : 'false') + '"' + (future ? ' disabled' : '') + '>' +
       '<span class="box' + (on ? ' on' : '') + (flash ? ' fresh' : '') + '">' + (on ? TICK : '') + '</span>' +
-      '<span class="label">' + esc(h.label) + '</span></button>';
+      emoji + '<span class="label">' + esc(h.label) + '</span></button>';
+    if (edit) return '<div class="habit-row">' + btn + edit + '</div>';
+    return btn;
   }
 
   function weeklyShownBig(item, today, on) {
@@ -1102,30 +1327,46 @@
         '" data-open="' + date + '" aria-label="' + esc(longDate(date)) + '">' + p.d +
         (savings[date] ? '<i class="dot"></i>' : '') + '</button>';
     }
-    for (var h = 0; h < HABITS.length; h++) {
-      html += '<div class="glabel" title="' + esc(HABITS[h].label) + '">' + esc(HABITS[h].short) + '</div>';
+    var rows = gridHabits(today);
+    for (var h = 0; h < rows.length; h++) {
+      html += '<div class="glabel" title="' + esc(rows[h].label) + '">' + esc((rows[h].emoji ? rows[h].emoji + ' ' : '') + rows[h].short) + '</div>';
       for (var c = 0; c < days.length; c++) {
         var day = days[c];
-        var on = dailyOn(day, HABITS[h].id);
+        var on = dailyOn(day, rows[h].id);
         var fut = day > today;
         var cls = 'cell';
         var status;
-        if (fut) { cls += ' is-future'; status = 'ahead'; }
+        if (!habitActiveOn(rows[h], day)) { cls += ' is-off'; status = 'not scheduled'; }
+        else if (fut) { cls += ' is-future'; status = 'ahead'; }
         else if (on) { cls += ' is-done'; status = 'done'; }
         else if (day < today) { cls += ' is-missed'; status = 'not done'; }
         else { cls += ' is-open'; status = 'not done'; }
         if (day === selected) cls += ' is-col';
-        html += '<button type="button" class="' + cls + '" data-open="' + day + '" data-cell="' + HABITS[h].id + '" aria-label="' +
-          esc(HABITS[h].short + ', ' + longDate(day) + ', ' + status) + '"></button>';
+        html += '<button type="button" class="' + cls + '" data-open="' + day + '" data-cell="' + rows[h].id + '" aria-label="' +
+          esc(rows[h].short + ', ' + longDate(day) + ', ' + status) + '"></button>';
       }
     }
     return html;
   }
 
+  function gridHabits(today) {
+    var all = allHabits();
+    var out = [];
+    for (var i = 0; i < all.length; i++) {
+      var h = all[i];
+      if (!h.custom) { out.push(h); continue; }
+      var any = false;
+      for (var d = START; d <= END; d = addDays(d, 1)) if (habitActiveOn(h, d)) { any = true; break; }
+      if (any) out.push(h);
+    }
+    return out;
+  }
+
   function streaksHTML(today) {
     var html = '<div class="streak streak-head"><span>Habit</span><span>Now</span><span>Best</span></div>';
-    for (var i = 0; i < HABITS.length; i++) {
-      var h = HABITS[i];
+    var rows = gridHabits(today);
+    for (var i = 0; i < rows.length; i++) {
+      var h = rows[i];
       var now = currentStreak(h.id, today);
       var best = bestStreak(h.id, today);
       html += '<div class="streak" data-streak="' + h.id + '"><span class="streak-name">' + esc(h.short) + '</span>' +
@@ -1137,7 +1378,7 @@
 
   function pointsCard(today) {
     var inWindow = today >= START && today <= END;
-    var p = inWindow ? pointsFor(today) : { habits: 0, habitPts: 0, perfect: 0, base: 0, savings: 0, day: 0 };
+    var p = inWindow ? pointsFor(today) : { habits: 0, total: 0, habitPts: 0, perfect: 0, base: 0, savings: 0, day: 0 };
     var grade = letterGrade(p.base);
     var ch = challengeSummary(today);
     var streakText = ch.streakDays === 1 ? '🔥 1-day streak' : (ch.streakDays > 1 ? '🔥 ' + ch.streakDays + '-day streak' : 'Streak');
@@ -1158,7 +1399,7 @@
       '<p class="grade g-' + grade.toLowerCase() + '" data-testid="grade">' + grade + '</p>' +
       '<p class="grade-caption">Grade from the base score</p>' +
       '<div class="break">' +
-      '<div class="break-row"><span>Habits · ' + p.habits + '/6</span><span data-testid="habit-points">' + p.habitPts + '</span></div>' +
+      '<div class="break-row"><span>Habits · ' + p.habits + '/' + p.total + '</span><span data-testid="habit-points">' + p.habitPts + '</span></div>' +
       '<div class="break-row"><span>Perfect day</span><span data-testid="perfect-points">' + (p.perfect ? '+40' : '0') + '</span></div>' +
       '<div class="break-row" data-testid="streak-line"><span>' + streakText + '</span><span>+' + ch.streakBonus + '</span></div>' +
       savingsRow +
@@ -1170,6 +1411,146 @@
       '<p>Average <span data-testid="average-score">' + ch.average + '</span></p>' +
       '<p data-testid="level">Level ' + ch.level + ' · ' + esc(ch.levelName) + '</p>' +
       '</div></div></section>';
+  }
+
+
+  var EMOJI_CHOICES = ['✅', '🙏', '📖', '💧', '🏃', '📝', '💰', '😴', '📵', '🎯'];
+
+  function blankForm() {
+    return { name: '', emoji: '', mode: 'daily', days: [] };
+  }
+
+  function addView(today) {
+    if (!form) form = blankForm();
+    var editing = editingId ? findCustom(editingId) : null;
+    var wd = '';
+    var order = [1, 2, 3, 4, 5, 6, 0];
+    for (var i = 0; i < order.length; i++) {
+      var d = order[i];
+      var on = form.days.indexOf(d) !== -1;
+      wd += '<button type="button" class="' + (on ? 'is-on' : '') + '" data-wd="' + d + '" aria-pressed="' + on + '" aria-label="' + WEEKDAYS[d] + '">' + WEEKDAYS_SHORT[d] + '</button>';
+    }
+    var picks = '';
+    for (var e = 0; e < EMOJI_CHOICES.length; e++) {
+      var em = EMOJI_CHOICES[e];
+      picks += '<button type="button" class="emoji-pick' + (form.emoji === em ? ' is-on' : '') + '" data-emoji="' + em + '" aria-label="' + em + '" aria-pressed="' + (form.emoji === em) + '">' + em + '</button>';
+    }
+    var from = today < START ? START : today;
+    var list = '';
+    var customs = customList();
+    var live = 0;
+    for (var c = 0; c < customs.length; c++) {
+      var h = customs[c];
+      if (h.deleted && h.deleted <= today) continue;
+      live++;
+      list += '<button type="button" class="manage" data-edit="' + h.id + '" data-manage="' + h.id + '">' +
+        '<span class="emoji" aria-hidden="true">' + esc(h.emoji || '•') + '</span>' +
+        '<span class="stack"><span class="label">' + esc(h.name) + '</span><span class="note">' + esc(scheduleText(h.days)) +
+        ' · counts from ' + esc(shortDate(h.added < START ? START : h.added)) + '</span></span>' +
+        '<span class="manage-edit">Edit</span></button>';
+    }
+    if (!live) list = '<p class="empty">No habits added yet. Use the form above to add one.</p>';
+    var built = '';
+    for (var b = 0; b < HABITS.length; b++) {
+      var bh = HABITS[b];
+      built += '<div class="manage"><span class="emoji" aria-hidden="true">' + esc(bh.emoji || '•') + '</span>' +
+        '<span class="stack"><span class="label">' + esc(bh.label) + '</span><span class="note">Every day' +
+        (bh.from ? ' · counts from ' + esc(shortDate(bh.from)) : '') + '</span></span></div>';
+    }
+    return '<section aria-labelledby="add-heading"><h2 id="add-heading" class="section-title">' + (editing ? 'Edit habit' : 'Add a habit') + '</h2>' +
+      '<div class="card" id="habit-form">' +
+      '<label class="field"><span class="field-label">Name</span><input type="text" id="habit-name" maxlength="60" placeholder="e.g. Drink water" autocomplete="off" value="' + esc(form.name) + '"></label>' +
+      '<div class="field"><label class="field-label" for="habit-emoji">Emoji (optional)</label>' +
+      '<input type="text" id="habit-emoji" maxlength="8" placeholder="Pick one or type your own" autocomplete="off" value="' + esc(form.emoji) + '">' +
+      '<div class="emoji-row">' + picks + '</div></div>' +
+      '<div class="field"><span class="field-label">Schedule</span><div class="seg">' +
+      '<button type="button" class="' + (form.mode === 'daily' ? 'is-on' : '') + '" data-mode="daily" aria-pressed="' + (form.mode === 'daily') + '">Every day</button>' +
+      '<button type="button" class="' + (form.mode === 'days' ? 'is-on' : '') + '" data-mode="days" aria-pressed="' + (form.mode === 'days') + '">Chosen days</button>' +
+      '</div>' + (form.mode === 'days' ? '<div class="wd-pick">' + wd + '</div>' : '') + '</div>' +
+      (formError ? '<p class="error" style="padding:0 12px 10px" data-testid="form-error">' + esc(formError) + '</p>' : '') +
+      '<div class="form-actions"><button type="button" class="btn primary" data-action="save-habit" data-testid="save-habit">' + (editing ? 'Save changes' : 'Add habit') + '</button>' +
+      (editing ? '<button type="button" class="btn" data-action="cancel-edit">Cancel</button><button type="button" class="btn danger" data-action="delete-habit" data-testid="delete-habit">Delete</button>' : '') +
+      '</div></div>' +
+      '<p class="hint">' + (editing
+        ? 'Schedule changes apply from today on. Earlier days keep the old schedule.'
+        : 'A new habit starts counting ' + esc(from === today ? 'today' : 'on ' + shortDate(from)) + '. Earlier days are not affected.') +
+      ' The Reminders shortcut checks a habit off when a reminder title contains its name.</p></section>' +
+      '<section aria-labelledby="mine-heading"><h2 id="mine-heading" class="section-title">Your added habits</h2><div class="card">' + list + '</div></section>' +
+      '<section aria-labelledby="built-heading"><h2 id="built-heading" class="section-title">Built-in habits</h2><div class="card">' + built + '</div></section>';
+  }
+
+  function syncFormInputs() {
+    if (!form) form = blankForm();
+    var n = document.getElementById('habit-name');
+    var e = document.getElementById('habit-emoji');
+    if (n) form.name = n.value;
+    if (e) form.emoji = e.value.trim();
+  }
+
+  function startEdit(id) {
+    var c = findCustom(id);
+    if (!c) return;
+    editingId = id;
+    form = { name: c.name, emoji: c.emoji || '', mode: c.days ? 'days' : 'daily', days: c.days ? c.days.slice() : [] };
+    formError = '';
+    tab = 'add';
+    render();
+    var el = document.getElementById('habit-form');
+    if (el) el.scrollIntoView({ block: 'start' });
+  }
+
+  function saveHabit() {
+    if (!state) return;
+    syncFormInputs();
+    var name = form.name.trim().replace(/\s+/g, ' ');
+    if (!name) { formError = 'Give the habit a name.'; render(); return; }
+    var days = null;
+    if (form.mode === 'days') {
+      days = cleanDays(form.days);
+      if (!days || days === undefined) {
+        if (!form.days.length) { formError = 'Pick at least one day, or choose Every day.'; render(); return; }
+      }
+      if (days === undefined) days = null;
+    }
+    var today = todayISO();
+    if (!Array.isArray(state.custom)) state.custom = [];
+    var editing = editingId ? findCustom(editingId) : null;
+    if (editing) {
+      var oldDays = editing.days || null;
+      var changed = JSON.stringify(oldDays) !== JSON.stringify(days);
+      if (changed && today > editing.added) {
+        var until = addDays(today, -1);
+        if (!editing.history) editing.history = [];
+        editing.history.push({ until: until, days: oldDays });
+      }
+      editing.name = name;
+      editing.emoji = form.emoji;
+      editing.days = days;
+      toast('Habit updated');
+    } else {
+      var added = today < START ? START : today;
+      state.custom.push({ id: newCustomId(), name: name, emoji: form.emoji, added: added, days: days });
+      toast('Added ' + name);
+    }
+    editingId = null;
+    form = blankForm();
+    formError = '';
+    persist();
+    render();
+  }
+
+  function deleteHabit() {
+    var c = editingId ? findCustom(editingId) : null;
+    if (!c) return;
+    if (!window.confirm('Delete "' + c.name + '"? It comes off today and future days. Earlier days keep their checks.')) return;
+    var today = todayISO();
+    c.deleted = today < START ? START : today;
+    editingId = null;
+    form = blankForm();
+    formError = '';
+    persist();
+    render();
+    toast('Habit deleted');
   }
 
   function view() {
@@ -1184,7 +1565,8 @@
     var comp = completion(today);
     var home = defaultSelected(today);
     var habits = '';
-    for (var i = 0; i < HABITS.length; i++) habits += habitButton(HABITS[i], future);
+    var shown = activeHabits(selected);
+    for (var i = 0; i < shown.length; i++) habits += habitButton(shown[i], future);
     var featured = '';
     var minis = '';
     for (var s = 0; s < SAVINGS.length; s++) {
@@ -1194,13 +1576,24 @@
     var detail = comp.total
       ? 'Overall completion, ' + comp.done + ' of ' + comp.total + ' daily checks'
       : 'Overall completion starts December 10';
-    return (memoryOnly ? '<p class="banner">This browser is not saving data. Checks will disappear when you leave.</p>' : '') +
+    var banner = memoryOnly ? '<p class="banner">This browser is not saving data. Checks will disappear when you leave.</p>' : '';
+    var tabs = '<nav class="tabs" role="tablist" aria-label="Sections">' +
+      '<button type="button" class="tab' + (tab === 'today' ? ' is-active' : '') + '" role="tab" aria-selected="' + (tab === 'today') + '" data-tab="today">Today</button>' +
+      '<button type="button" class="tab' + (tab === 'add' ? ' is-active' : '') + '" role="tab" aria-selected="' + (tab === 'add') + '" data-tab="add" data-testid="tab-add">＋ Add</button>' +
+      '</nav>';
+    if (tab === 'add') {
+      return banner + '<header><p class="kicker">Ayo</p><div class="hero"><div><h1>Habits</h1>' +
+        '<p class="until">Add your own habits, or edit the ones you added.</p></div></div></header>' +
+        tabs + addView(today);
+    }
+    return banner +
       '<header><p class="kicker">Ayo</p><div class="hero"><div><h1 data-testid="day-count">' + esc(dayHeadline(today)) + '</h1>' +
       '<p class="until" data-testid="countdown">' + esc(countdownText(today)) + '</p></div>' +
       (score ? '<div class="score"><p class="score-label">Today</p><p class="frac" data-testid="today-score">' + score.done + '<span>/' + score.total + '</span></p></div>' : '') +
       '</div>' +
       (score ? '<div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="' + score.total + '" aria-valuenow="' + score.done + '" aria-label="Today\'s habits"><span style="width:' + (score.done / score.total * 100) + '%"></span></div>' : '') +
       '</header>' +
+      tabs +
       pointsCard(today) +
       '<section aria-label="Days"><div class="days">' + chips(today) + '</div></section>' +
       '<section id="checklist" aria-labelledby="check-heading"><div class="date-row"><div><p class="eyebrow ' + mode + '">' + eyebrow + '</p>' +
@@ -1317,9 +1710,7 @@
 
   function toggleDaily(id) {
     if (!state) return;
-    var known = false;
-    for (var i = 0; i < HABITS.length; i++) if (HABITS[i].id === id) known = true;
-    if (!known) return;
+    if (!habitActiveOn(findHabit(id), selected) && !dailyOn(selected, id)) return;
     var today = todayISO();
     if (selected > today || selected < START || selected > END) return;
     var on = !dailyOn(selected, id);
@@ -1349,12 +1740,33 @@
   }
 
   function onAppClick(e) {
-    var el = e.target.closest('[data-check], [data-weekly], [data-pick], [data-open], [data-action]');
+    var el = e.target.closest('[data-check], [data-weekly], [data-pick], [data-open], [data-action], [data-tab], [data-edit], [data-mode], [data-wd], [data-emoji]');
     if (!el || !app.contains(el)) return;
     if (el.dataset.check) { toggleDaily(el.dataset.check); return; }
     if (el.dataset.weekly) { toggleWeekly(el.dataset.weekly); return; }
     if (el.dataset.pick) { selectDay(el.dataset.pick); return; }
     if (el.dataset.open) { selectDay(el.dataset.open, { toChecklist: true }); return; }
+    if (el.dataset.tab) { tab = el.dataset.tab; render(); window.scrollTo(0, 0); return; }
+    if (el.dataset.edit) { startEdit(el.dataset.edit); return; }
+    if (el.dataset.mode) { form.mode = el.dataset.mode; formError = ''; render(); return; }
+    if (el.dataset.wd) {
+      var wd = +el.dataset.wd;
+      var at = form.days.indexOf(wd);
+      if (at === -1) form.days.push(wd); else form.days.splice(at, 1);
+      formError = '';
+      render();
+      return;
+    }
+    if (el.dataset.emoji) {
+      form.emoji = form.emoji === el.dataset.emoji ? '' : el.dataset.emoji;
+      var ei = document.getElementById('habit-emoji');
+      if (ei) ei.value = form.emoji;
+      render();
+      return;
+    }
+    if (el.dataset.action === 'save-habit') { saveHabit(); return; }
+    if (el.dataset.action === 'cancel-edit') { editingId = null; form = blankForm(); formError = ''; render(); return; }
+    if (el.dataset.action === 'delete-habit') { deleteHabit(); return; }
     if (el.dataset.action === 'today') { goToday(); return; }
     if (el.dataset.action === 'export') { exportBackup(); return; }
     if (el.dataset.action === 'import') { openImport(); return; }
@@ -1413,6 +1825,11 @@
   if (reminderToast) toast(reminderToast);
   scheduleDateRefresh();
   app.addEventListener('click', onAppClick);
+  app.addEventListener('input', function (e) {
+    if (!form) return;
+    if (e.target.id === 'habit-name') form.name = e.target.value;
+    if (e.target.id === 'habit-emoji') form.emoji = e.target.value.trim();
+  });
   window.addEventListener('pagehide', function () { persist(); });
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState !== 'visible' || !state) return;
