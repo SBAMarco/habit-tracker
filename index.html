@@ -539,6 +539,29 @@
   .manage-edit { color: var(--accent); font-size: 14px; font-weight: 600; }
   .empty { padding: 14px 12px; color: var(--muted); font-size: 14.5px; }
   .cell.is-off { opacity: 0.25; }
+  /* Weekly score (build weekly-score-v1) */
+  .week-card { margin-top: 12px; padding: 14px 14px 12px; }
+  .week-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  .week-copy { flex: 1; min-width: 0; }
+  .week-label { margin: 0; font-size: 12px; font-weight: 600; color: var(--muted); }
+  .week-range { margin: 2px 0 0; font-size: 15px; font-weight: 600; }
+  .week-num { margin: 6px 0 0; font-size: 34px; font-weight: 600; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; line-height: 1; }
+  .week-num span { font-size: 17px; font-weight: 500; color: var(--muted); letter-spacing: 0; }
+  .week-side { text-align: right; flex: 0 0 auto; }
+  .week-grade { font-size: 40px; }
+  .week-pct { margin: 4px 0 0; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .week-bar { margin-top: 12px; }
+  .week-meta { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
+  .week-meta span { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--ink); }
+  .week-row { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "title grade" "score grade" "bar bar"; gap: 2px 12px; width: 100%; padding: 12px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .week-row:active { background: var(--press); }
+  .week-row.is-selected { background: var(--press); }
+  .week-row-title { grid-area: title; font-size: 14.5px; font-weight: 600; }
+  .week-row-tag { font-weight: 500; color: var(--muted); font-size: 12.5px; }
+  .week-row-score { grid-area: score; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .week-row-grade { grid-area: grade; align-self: center; font-size: 28px; font-weight: 600; line-height: 1; letter-spacing: -0.03em; min-width: 28px; text-align: right; }
+  .week-row-bar { grid-area: bar; height: 6px; border-radius: 99px; background: var(--line); overflow: hidden; margin-top: 6px; }
+  .week-row-bar > span { display: block; height: 100%; background: var(--accent); border-radius: inherit; }
   [hidden] { display: none !important; }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
@@ -1376,6 +1399,116 @@
     return html;
   }
 
+  // ---- Weekly score (build weekly-score-v1) ----
+  // Weeks follow the savings weeks: Thursday through Wednesday.
+  function trackerWeeks() {
+    var out = [];
+    for (var i = 0; i < SAVINGS.length; i++) {
+      var start = SAVINGS[i].weekStart;
+      var end = SAVINGS[i].date;
+      if (end < START || start > END) continue;
+      out.push({ start: start < START ? START : start, end: end > END ? END : end, savings: SAVINGS[i].date });
+    }
+    var lastEnd = out.length ? out[out.length - 1].end : addDays(START, -1);
+    if (lastEnd < END) {
+      var st = addDays(lastEnd, 1);
+      out.push({ start: st, end: addDays(st, 6) > END ? END : addDays(st, 6), savings: null });
+    }
+    return out;
+  }
+
+  function weekIndexFor(date, weeks) {
+    if (date < weeks[0].start) return 0;
+    for (var i = 0; i < weeks.length; i++) if (date >= weeks[i].start && date <= weeks[i].end) return i;
+    return weeks.length - 1;
+  }
+
+  function weekRangeText(w) {
+    var a = splitISO(w.start), b = splitISO(w.end);
+    if (w.start === w.end) return WEEKDAYS_SHORT[a.wd] + ', ' + MONTHS_SHORT[a.m - 1] + ' ' + a.d;
+    var left = MONTHS_SHORT[a.m - 1] + ' ' + a.d;
+    var right = (a.m === b.m ? '' : MONTHS_SHORT[b.m - 1] + ' ') + b.d;
+    return left + ' \u2013 ' + right;
+  }
+
+  function weekScore(w, today) {
+    var days = eachDay(w.start, w.end);
+    var earned = 0, max = 0, perfect = 0, elapsed = 0, savings = 0;
+    var checksDone = 0, checksTotal = 0;
+    for (var i = 0; i < days.length; i++) {
+      var d = days[i];
+      max += HABIT_POOL + PERFECT_BONUS + (isWindowWednesday(d) ? 50 : 0);
+      if (d > today) continue;
+      elapsed++;
+      var p = pointsFor(d);
+      earned += p.day;
+      savings += p.savings;
+      checksDone += p.habits;
+      checksTotal += p.total;
+      if (isPerfectDay(d)) perfect++;
+    }
+    var pct = max ? Math.round(100 * earned / max) : 0;
+    var status = today < w.start ? 'upcoming' : (today > w.end ? 'done' : 'current');
+    return {
+      earned: earned, max: max, pct: pct, grade: letterGrade(pct), perfect: perfect,
+      elapsed: elapsed, days: days.length, status: status,
+      savings: savings, checksDone: checksDone, checksTotal: checksTotal,
+      hasSavings: !!(w.savings && isWindowWednesday(w.savings))
+    };
+  }
+
+  function weekStatusText(sc) {
+    if (sc.status === 'upcoming') return 'Upcoming';
+    if (sc.status === 'current') return 'In progress \u00b7 ' + sc.elapsed + ' of ' + sc.days + ' days';
+    return 'Final';
+  }
+
+  function weeklyScoreCard(today) {
+    var weeks = trackerWeeks();
+    var idx = weekIndexFor(selected, weeks);
+    var w = weeks[idx];
+    var sc = weekScore(w, today);
+    var thisWeek = weekIndexFor(defaultSelected(today), weeks);
+    var label = idx === thisWeek ? (today > END ? 'Last week\'s score' : 'This week\'s score') : 'Week\'s score';
+    var gradeCls = sc.status === 'upcoming' ? '' : ' g-' + sc.grade.toLowerCase();
+    var gradeTxt = sc.status === 'upcoming' ? '\u2013' : sc.grade;
+    var savingsBit = sc.hasSavings ? ' \u00b7 Savings <span>' + (sc.savings ? '+50' : '+0') + '</span>' : '';
+    return '<section class="card week-card" aria-label="Weekly score" data-testid="weekly-score">' +
+      '<div class="week-top"><div class="week-copy">' +
+      '<p class="week-label" data-testid="week-label">' + esc(label) + ' \u00b7 Week ' + (idx + 1) + '</p>' +
+      '<p class="week-range" data-testid="week-range">Week of ' + esc(weekRangeText(w)) + '</p>' +
+      '<p class="week-num" data-testid="week-points">' + sc.earned + '<span> / ' + sc.max + ' pts</span></p>' +
+      '</div><div class="week-side">' +
+      '<p class="grade week-grade' + gradeCls + '" data-testid="week-grade">' + gradeTxt + '</p>' +
+      '<p class="week-pct" data-testid="week-pct">' + sc.pct + '%</p>' +
+      '</div></div>' +
+      '<div class="bar week-bar" role="progressbar" aria-valuemin="0" aria-valuemax="' + sc.max + '" aria-valuenow="' + sc.earned + '" aria-label="Weekly score"><span style="width:' + Math.min(100, sc.pct) + '%"></span></div>' +
+      '<p class="week-meta" data-testid="week-meta">' + esc(weekStatusText(sc)) + ' \u00b7 Perfect days <span>' + sc.perfect + '/' + sc.days + '</span> \u00b7 Habits <span>' + sc.checksDone + '/' + sc.checksTotal + '</span>' + savingsBit + '</p>' +
+      '</section>';
+  }
+
+  function weeklyScoresList(today) {
+    var weeks = trackerWeeks();
+    var idx = weekIndexFor(selected, weeks);
+    var thisWeek = weekIndexFor(defaultSelected(today), weeks);
+    var html = '';
+    for (var i = 0; i < weeks.length; i++) {
+      var w = weeks[i];
+      var sc = weekScore(w, today);
+      var tag = weekStatusText(sc);
+      if (i === thisWeek && today <= END) tag = 'This week \u00b7 ' + (sc.status === 'upcoming' ? 'not started' : sc.elapsed + ' of ' + sc.days + ' days');
+      var g = sc.status === 'upcoming' ? '\u2013' : sc.grade;
+      var gcls = sc.status === 'upcoming' ? '' : ' g-' + sc.grade.toLowerCase();
+      html += '<button type="button" class="week-row' + (i === idx ? ' is-selected' : '') + '" data-week="' + w.start + '" data-testid="week-row-' + (i + 1) + '" aria-pressed="' + (i === idx) + '">' +
+        '<span class="week-row-title">Week ' + (i + 1) + ': ' + esc(weekRangeText(w)) + ' <span class="week-row-tag">\u00b7 ' + esc(tag) + '</span></span>' +
+        '<span class="week-row-score">' + sc.earned + ' / ' + sc.max + ' pts \u00b7 ' + sc.pct + '% \u00b7 ' + sc.perfect + ' perfect ' + (sc.perfect === 1 ? 'day' : 'days') + '</span>' +
+        '<span class="grade week-row-grade' + gcls + '">' + g + '</span>' +
+        '<span class="week-row-bar"><span style="width:' + Math.min(100, sc.pct) + '%"></span></span>' +
+        '</button>';
+    }
+    return html;
+  }
+
   function pointsCard(today) {
     var inWindow = today >= START && today <= END;
     var p = inWindow ? pointsFor(today) : { habits: 0, total: 0, habitPts: 0, perfect: 0, base: 0, savings: 0, day: 0 };
@@ -1595,6 +1728,7 @@
       '</header>' +
       tabs +
       pointsCard(today) +
+      weeklyScoreCard(today) +
       '<section aria-label="Days"><div class="days">' + chips(today) + '</div></section>' +
       '<section id="checklist" aria-labelledby="check-heading"><div class="date-row"><div><p class="eyebrow ' + mode + '">' + eyebrow + '</p>' +
       '<h2 id="check-heading" class="date-title">' + esc(longDate(selected)) + '</h2></div>' +
@@ -1610,6 +1744,9 @@
       '<section aria-labelledby="grid-heading"><h2 id="grid-heading" class="section-title">December</h2>' +
       '<div class="card grid-card"><div class="grid-scroll"><div class="grid">' + gridHTML(today) + '</div></div></div>' +
       '<p class="hint">Tap a day to open it. A dot marks a savings Wednesday. Days ahead stay closed.</p></section>' +
+      '<section aria-labelledby="weeks-heading"><h2 id="weeks-heading" class="section-title">Weekly scores</h2>' +
+      '<div class="card" data-testid="weekly-scores">' + weeklyScoresList(today) + '</div>' +
+      '<p class="hint">Weeks run Thursday to Wednesday, like the savings weeks. Each day is worth up to 100 pts, plus 50 for the Wednesday savings deposit. Tap a week to open it.</p></section>' +
       '<section aria-labelledby="going-heading"><h2 id="going-heading" class="section-title">How it\'s going</h2>' +
       '<p class="pct" data-testid="overall">' + comp.pct + '%</p>' +
       '<p class="hint" data-testid="overall-detail">' + esc(detail) + '</p>' +
@@ -1740,11 +1877,12 @@
   }
 
   function onAppClick(e) {
-    var el = e.target.closest('[data-check], [data-weekly], [data-pick], [data-open], [data-action], [data-tab], [data-edit], [data-mode], [data-wd], [data-emoji]');
+    var el = e.target.closest('[data-check], [data-weekly], [data-pick], [data-open], [data-action], [data-tab], [data-edit], [data-mode], [data-wd], [data-emoji], [data-week]');
     if (!el || !app.contains(el)) return;
     if (el.dataset.check) { toggleDaily(el.dataset.check); return; }
     if (el.dataset.weekly) { toggleWeekly(el.dataset.weekly); return; }
     if (el.dataset.pick) { selectDay(el.dataset.pick); return; }
+    if (el.dataset.week) { var wk = el.dataset.week; var t = todayISO(); selectDay(t >= wk && t <= addDays(wk, 6) && t <= END ? t : wk); return; }
     if (el.dataset.open) { selectDay(el.dataset.open, { toChecklist: true }); return; }
     if (el.dataset.tab) { tab = el.dataset.tab; render(); window.scrollTo(0, 0); return; }
     if (el.dataset.edit) { startEdit(el.dataset.edit); return; }
