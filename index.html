@@ -563,6 +563,58 @@
   .week-row-bar { grid-area: bar; height: 6px; border-radius: 99px; background: var(--line); overflow: hidden; margin-top: 6px; }
   .week-row-bar > span { display: block; height: 100%; background: var(--accent); border-radius: inherit; }
   [hidden] { display: none !important; }
+  /* Weekly score v2 (build weekly-score-v2) */
+  .week-card { scroll-margin-top: 12px; }
+  .wnav { display: flex; align-items: center; gap: 6px; margin: 0 0 12px; }
+  .wnav-btn { flex: 0 0 auto; min-height: 40px; padding: 0 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .wnav-btn:active:not(:disabled) { background: var(--press); }
+  .wnav-btn:disabled { opacity: .35; cursor: default; }
+  .wpills { flex: 1; display: flex; justify-content: center; gap: 6px; }
+  .wpill { min-width: 40px; min-height: 40px; padding: 0 6px; border-radius: 99px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .wpill.is-on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .wpill.is-upcoming:not(.is-on) { color: var(--muted); }
+  .week-delta { display: inline-block; margin: 8px 0 0; font-size: 12.5px; font-weight: 600; padding: 3px 8px; border-radius: 99px; background: var(--press); color: var(--muted); font-variant-numeric: tabular-nums; }
+  .week-delta.is-up { color: var(--accent); }
+  .week-delta.is-down { color: var(--danger); }
+  .wstats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 12px; }
+  .wstat { background: var(--press); border-radius: 12px; padding: 8px 4px 7px; text-align: center; min-width: 0; }
+  .wstat-val { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; line-height: 1.1; white-space: nowrap; }
+  .wstat-sub { margin: 2px 0 0; font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wstat-label { margin: 3px 0 0; font-size: 11px; font-weight: 600; color: var(--muted); }
+  .wsub { margin: 14px 0 6px; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .wdays { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+  .wdays.n-1 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .wday { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 1px 5px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; cursor: pointer; min-width: 0; }
+  .wday:active:not(:disabled) { background: var(--press); }
+  .wday.is-today { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .wday.is-selected { background: var(--press); }
+  .wday.is-future, .wday:disabled { opacity: .55; cursor: default; }
+  .wday-wd { font-size: 11px; font-weight: 600; color: var(--muted); }
+  .wday-num { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .wday-pts { font-size: 16px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; line-height: 1.15; margin-top: 2px; }
+  .wday-grade { font-size: 12px; font-weight: 700; line-height: 1.1; }
+  .wday-grade.g-a, .wday-grade.g-b { color: var(--accent); }
+  .wday-grade.g-d { color: var(--warn); }
+  .wday-grade.g-f { color: var(--danger); }
+  .wday-habits { font-size: 10.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .wday-sav { font-size: 10px; font-weight: 600; color: var(--accent); }
+  .wbreak { margin-top: 12px; border-top: 1px solid var(--line); }
+  .wbreak > summary { list-style: none; cursor: pointer; padding: 10px 0 4px; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; display: flex; justify-content: space-between; align-items: center; }
+  .wbreak > summary::-webkit-details-marker { display: none; }
+  .wbreak > summary::after { content: '\25BE'; font-size: 14px; transition: transform .2s ease; }
+  .wbreak:not([open]) > summary::after { transform: rotate(-90deg); }
+  .wbrk { display: grid; grid-template-columns: minmax(64px, 34%) 1fr auto; align-items: center; gap: 8px; padding: 5px 0; font-size: 13.5px; }
+  .wbrk-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wbrk-bar { height: 8px; border-radius: 99px; background: var(--line); overflow: hidden; }
+  .wbrk-bar > span { display: block; height: 100%; background: var(--accent); border-radius: inherit; }
+  .wbrk-count { font-variant-numeric: tabular-nums; font-weight: 600; min-width: 34px; text-align: right; }
+  .wbrk-count.is-low { color: var(--warn); }
+  .overall { padding: 12px 14px; margin-bottom: 10px; }
+  .overall-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  .overall-num { margin: 2px 0 0; font-size: 30px; font-weight: 600; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; line-height: 1; }
+  .overall-num span { font-size: 15px; font-weight: 500; color: var(--muted); letter-spacing: 0; }
+  .overall .wstats { margin-top: 12px; }
+  .week-row.is-selected { box-shadow: inset 3px 0 0 var(--accent); }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
       animation: none !important;
@@ -623,6 +675,8 @@
   var state = null;
   var selected = '';
   var followToday = true;
+  var scoreWeek = null; // week start shown in the Weekly Score card; null = follow the selected day
+  var habitBreakOpen = true;
   var freshKey = null;
   var memoryOnly = false;
   var corruptRaw = '';
@@ -1463,33 +1517,196 @@
     return 'Final';
   }
 
+  function viewedWeekIndex(weeks) {
+    if (scoreWeek) {
+      for (var i = 0; i < weeks.length; i++) if (weeks[i].start === scoreWeek) return i;
+    }
+    return weekIndexFor(selected, weeks);
+  }
+
+  function weekDetails(w, today) {
+    var days = eachDay(w.start, w.end);
+    var best = null, sum = 0, elapsed = 0;
+    var list = [];
+    for (var i = 0; i < days.length; i++) {
+      var d = days[i];
+      var future = d > today;
+      var p = future ? null : pointsFor(d);
+      if (p) {
+        elapsed++;
+        if (!best || p.day > best.pts) best = { date: d, pts: p.day };
+      }
+      list.push({ date: d, future: future, p: p, perfect: !future && isPerfectDay(d) });
+    }
+    var habits = [];
+    var all = allHabits();
+    for (var h = 0; h < all.length; h++) {
+      var hb = all[h];
+      var sched = 0, done = 0, anySched = 0;
+      for (var k = 0; k < days.length; k++) {
+        if (!habitActiveOn(hb, days[k])) continue;
+        anySched++;
+        if (days[k] > today) continue;
+        sched++;
+        if (dailyOn(days[k], hb.id)) done++;
+      }
+      if (anySched) habits.push({ h: hb, done: done, sched: sched, anySched: anySched });
+    }
+    var savingsMarked = !!(w.savings && state.weekly[w.savings] === true);
+    return { days: list, best: best, elapsed: elapsed, habits: habits, savingsMarked: savingsMarked };
+  }
+
+  function shortDay(iso) {
+    var p = splitISO(iso);
+    return WEEKDAYS_SHORT[p.wd] + ' ' + MONTHS_SHORT[p.m - 1] + ' ' + p.d;
+  }
+
+  function weekNavHTML(weeks, idx, today) {
+    var pills = '';
+    for (var i = 0; i < weeks.length; i++) {
+      var up = today < weeks[i].start;
+      pills += '<button type="button" class="wpill' + (i === idx ? ' is-on' : '') + (up ? ' is-upcoming' : '') + '" data-week-pill="' + weeks[i].start + '" data-testid="week-pill-' + (i + 1) + '" aria-pressed="' + (i === idx) + '" aria-label="' + esc('Week ' + (i + 1) + ', ' + weekRangeText(weeks[i])) + '">W' + (i + 1) + '</button>';
+    }
+    return '<div class="wnav" role="group" aria-label="Choose week">' +
+      '<button type="button" class="wnav-btn" data-week-step="-1" data-testid="week-prev" aria-label="Previous week"' + (idx <= 0 ? ' disabled' : '') + '>\u2039 Prev</button>' +
+      '<div class="wpills">' + pills + '</div>' +
+      '<button type="button" class="wnav-btn" data-week-step="1" data-testid="week-next" aria-label="Next week"' + (idx >= weeks.length - 1 ? ' disabled' : '') + '>Next \u203a</button>' +
+      '</div>';
+  }
+
   function weeklyScoreCard(today) {
     var weeks = trackerWeeks();
-    var idx = weekIndexFor(selected, weeks);
+    var idx = viewedWeekIndex(weeks);
     var w = weeks[idx];
     var sc = weekScore(w, today);
+    var det = weekDetails(w, today);
     var thisWeek = weekIndexFor(defaultSelected(today), weeks);
-    var label = idx === thisWeek ? (today > END ? 'Last week\'s score' : 'This week\'s score') : 'Week\'s score';
+    var label = idx === thisWeek ? (today > END ? 'Last week\'s score' : 'This week\'s score') : (idx < thisWeek ? 'Previous week\'s score' : 'Upcoming week');
+    if (sc.status === 'upcoming') label = 'Upcoming week';
     var gradeCls = sc.status === 'upcoming' ? '' : ' g-' + sc.grade.toLowerCase();
     var gradeTxt = sc.status === 'upcoming' ? '\u2013' : sc.grade;
     var savingsBit = sc.hasSavings ? ' \u00b7 Savings <span>' + (sc.savings ? '+50' : '+0') + '</span>' : '';
-    return '<section class="card week-card" aria-label="Weekly score" data-testid="weekly-score">' +
+
+    // Delta vs previous week
+    var delta = '';
+    if (idx > 0 && sc.status !== 'upcoming') {
+      var prev = weekScore(weeks[idx - 1], today);
+      var diff = sc.earned - prev.earned;
+      var txt = diff === 0 ? 'Same as Week ' + idx : ((diff > 0 ? '+' : '\u2212') + Math.abs(diff) + ' pts vs Week ' + idx);
+      var note = '';
+      if (sc.status === 'current' && prev.status === 'done') note = ' so far';
+      delta = '<p class="week-delta' + (diff > 0 ? ' is-up' : (diff < 0 ? ' is-down' : '')) + '" data-testid="week-delta">' + txt + note + '</p>';
+    }
+
+    // Stats strip
+    var avg = det.elapsed ? Math.round(sc.earned / det.elapsed) : null;
+    var bestVal = det.best ? String(det.best.pts) : '\u2013';
+    var bestSub = det.best ? shortDay(det.best.date) : 'No days yet';
+    var savVal, savSub;
+    if (!sc.hasSavings) { savVal = '\u2013'; savSub = 'None this week'; }
+    else if (det.savingsMarked && w.savings > today) { savVal = '+50'; savSub = 'Counts ' + MONTHS_SHORT[splitISO(w.savings).m - 1] + ' ' + splitISO(w.savings).d; }
+    else if (sc.savings) { savVal = '+50'; savSub = 'Deposit done'; }
+    else { savVal = '+0'; savSub = today < w.start ? 'Not started' : 'Not marked'; }
+    var stats = '<div class="wstats" data-testid="week-stats">' +
+      '<div class="wstat"><p class="wstat-val" data-testid="week-avg">' + (avg == null ? '\u2013' : avg) + '</p><p class="wstat-sub">pts / day</p><p class="wstat-label">Avg / day</p></div>' +
+      '<div class="wstat"><p class="wstat-val" data-testid="week-best">' + bestVal + '</p><p class="wstat-sub">' + esc(bestSub) + '</p><p class="wstat-label">Best day</p></div>' +
+      '<div class="wstat"><p class="wstat-val" data-testid="week-perfect">' + sc.perfect + '<span style="font-size:12px;color:var(--muted)">/' + sc.days + '</span></p><p class="wstat-sub">days</p><p class="wstat-label">Perfect days</p></div>' +
+      '<div class="wstat"><p class="wstat-val" data-testid="week-savings">' + savVal + '</p><p class="wstat-sub">' + esc(savSub) + '</p><p class="wstat-label">Savings</p></div>' +
+      '</div>';
+
+    // Day by day
+    var dayHTML = '';
+    for (var i = 0; i < det.days.length; i++) {
+      var dd = det.days[i];
+      var p = splitISO(dd.date);
+      var cls = 'wday' + (dd.date === today ? ' is-today' : '') + (dd.date === selected ? ' is-selected' : '') + (dd.future ? ' is-future' : '');
+      var inner;
+      var aria;
+      if (dd.future) {
+        inner = '<span class="wday-pts">\u2013</span><span class="wday-grade">&nbsp;</span><span class="wday-habits">' + dayScore(dd.date).total + ' habits</span>';
+        aria = longDate(dd.date) + ', still ahead';
+      } else {
+        var g = letterGrade(dd.p.base);
+        inner = '<span class="wday-pts">' + dd.p.day + '</span><span class="wday-grade g-' + g.toLowerCase() + '">' + g + '</span><span class="wday-habits">' + dd.p.habits + '/' + dd.p.total + '</span>' +
+          (dd.p.savings ? '<span class="wday-sav">+' + dd.p.savings + '</span>' : '');
+        aria = longDate(dd.date) + ', ' + dd.p.day + ' points, grade ' + g + ', ' + dd.p.habits + ' of ' + dd.p.total + ' habits';
+      }
+      dayHTML += '<button type="button" class="' + cls + '" data-week-day="' + dd.date + '" data-testid="week-day-' + dd.date + '"' + (dd.future ? ' disabled' : '') + ' aria-label="' + esc(aria) + '">' +
+        '<span class="wday-wd">' + WEEKDAYS_SHORT[p.wd] + '</span><span class="wday-num">' + MONTHS_SHORT[p.m - 1] + ' ' + p.d + '</span>' + inner + '</button>';
+    }
+
+    // Habit breakdown
+    var brk = '';
+    for (var b = 0; b < det.habits.length; b++) {
+      var it = det.habits[b];
+      var pct = it.sched ? Math.round(100 * it.done / it.sched) : 0;
+      var name = (it.h.emoji ? it.h.emoji + ' ' : '') + (it.h.custom ? it.h.label : it.h.short);
+      brk += '<div class="wbrk" data-week-habit="' + it.h.id + '"><span class="wbrk-name">' + esc(name) + '</span>' +
+        '<span class="wbrk-bar"><span style="width:' + pct + '%"></span></span>' +
+        '<span class="wbrk-count' + (it.sched && pct < 50 ? ' is-low' : '') + '">' + (it.sched ? it.done + '/' + it.sched : '\u2013') + '</span></div>';
+    }
+    if (!brk) brk = '<p class="week-meta">No habits this week.</p>';
+
+    return '<section class="card week-card" id="weekly-score" aria-label="Weekly score" data-testid="weekly-score">' +
+      weekNavHTML(weeks, idx, today) +
       '<div class="week-top"><div class="week-copy">' +
       '<p class="week-label" data-testid="week-label">' + esc(label) + ' \u00b7 Week ' + (idx + 1) + '</p>' +
       '<p class="week-range" data-testid="week-range">Week of ' + esc(weekRangeText(w)) + '</p>' +
       '<p class="week-num" data-testid="week-points">' + sc.earned + '<span> / ' + sc.max + ' pts</span></p>' +
+      delta +
       '</div><div class="week-side">' +
       '<p class="grade week-grade' + gradeCls + '" data-testid="week-grade">' + gradeTxt + '</p>' +
       '<p class="week-pct" data-testid="week-pct">' + sc.pct + '%</p>' +
       '</div></div>' +
       '<div class="bar week-bar" role="progressbar" aria-valuemin="0" aria-valuemax="' + sc.max + '" aria-valuenow="' + sc.earned + '" aria-label="Weekly score"><span style="width:' + Math.min(100, sc.pct) + '%"></span></div>' +
       '<p class="week-meta" data-testid="week-meta">' + esc(weekStatusText(sc)) + ' \u00b7 Perfect days <span>' + sc.perfect + '/' + sc.days + '</span> \u00b7 Habits <span>' + sc.checksDone + '/' + sc.checksTotal + '</span>' + savingsBit + '</p>' +
+      stats +
+      '<p class="wsub">Day by day</p>' +
+      '<div class="wdays' + (det.days.length < 4 ? ' n-1' : '') + '" data-testid="week-days">' + dayHTML + '</div>' +
+      '<details class="wbreak" data-testid="week-breakdown"' + (habitBreakOpen ? ' open' : '') + '><summary>Habit breakdown</summary>' + brk + '</details>' +
       '</section>';
+  }
+
+  function overallSummaryHTML(today) {
+    var weeks = trackerWeeks();
+    var total = 0, perfect = 0, elapsed = 0, maxSoFar = 0;
+    var bestWeek = null;
+    for (var i = 0; i < weeks.length; i++) {
+      var w = weeks[i];
+      var sc = weekScore(w, today);
+      total += sc.earned;
+      perfect += sc.perfect;
+      if (sc.status === 'upcoming') continue;
+      elapsed += sc.elapsed;
+      for (var d = w.start; d <= w.end; d = addDays(d, 1)) {
+        if (d > today) break;
+        maxSoFar += HABIT_POOL + PERFECT_BONUS + (isWindowWednesday(d) && d <= today ? 50 : 0);
+      }
+      if (!bestWeek || sc.earned > bestWeek.pts) bestWeek = { i: i, pts: sc.earned, w: w };
+    }
+    var ch = challengeSummary(today);
+    var pct = maxSoFar ? Math.round(100 * total / maxSoFar) : 0;
+    var grade = elapsed ? letterGrade(pct) : '\u2013';
+    var gcls = elapsed ? ' g-' + grade.toLowerCase() : '';
+    var avg = elapsed ? Math.round(total / elapsed) : null;
+    return '<div class="card overall" data-testid="overall-summary">' +
+      '<div class="overall-top"><div><p class="week-label">Overall score \u00b7 all weeks</p>' +
+      '<p class="overall-num" data-testid="overall-points">' + total + '<span> pts</span></p>' +
+      (ch.streakBonus ? '<p class="week-meta">Challenge total ' + ch.total + ' with +' + ch.streakBonus + ' streak bonus</p>' : '') +
+      '</div><div class="week-side"><p class="grade week-grade' + gcls + '" data-testid="overall-grade">' + grade + '</p>' +
+      '<p class="week-pct" data-testid="overall-pct">' + pct + '%</p></div></div>' +
+      '<div class="bar week-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '" aria-label="Overall score"><span style="width:' + Math.min(100, pct) + '%"></span></div>' +
+      '<div class="wstats">' +
+      '<div class="wstat"><p class="wstat-val" data-testid="overall-avg">' + (avg == null ? '\u2013' : avg) + '</p><p class="wstat-sub">pts / day</p><p class="wstat-label">Avg daily</p></div>' +
+      '<div class="wstat"><p class="wstat-val">' + (bestWeek ? 'W' + (bestWeek.i + 1) : '\u2013') + '</p><p class="wstat-sub">' + (bestWeek ? bestWeek.pts + ' pts' : 'No weeks yet') + '</p><p class="wstat-label">Best week</p></div>' +
+      '<div class="wstat"><p class="wstat-val" data-testid="overall-perfect">' + perfect + '</p><p class="wstat-sub">of ' + elapsed + ' days</p><p class="wstat-label">Perfect days</p></div>' +
+      '<div class="wstat"><p class="wstat-val">' + esc(ch.levelName) + '</p><p class="wstat-sub">Level ' + ch.level + '</p><p class="wstat-label">Level</p></div>' +
+      '</div></div>';
   }
 
   function weeklyScoresList(today) {
     var weeks = trackerWeeks();
-    var idx = weekIndexFor(selected, weeks);
+    var idx = viewedWeekIndex(weeks);
     var thisWeek = weekIndexFor(defaultSelected(today), weeks);
     var html = '';
     for (var i = 0; i < weeks.length; i++) {
@@ -1507,6 +1724,15 @@
         '</button>';
     }
     return html;
+  }
+
+  function showScoreWeek(start, scroll) {
+    scoreWeek = start;
+    render();
+    if (scroll) {
+      var card = document.getElementById('weekly-score');
+      if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
   }
 
   function pointsCard(today) {
@@ -1745,8 +1971,9 @@
       '<div class="card grid-card"><div class="grid-scroll"><div class="grid">' + gridHTML(today) + '</div></div></div>' +
       '<p class="hint">Tap a day to open it. A dot marks a savings Wednesday. Days ahead stay closed.</p></section>' +
       '<section aria-labelledby="weeks-heading"><h2 id="weeks-heading" class="section-title">Weekly scores</h2>' +
+      overallSummaryHTML(today) +
       '<div class="card" data-testid="weekly-scores">' + weeklyScoresList(today) + '</div>' +
-      '<p class="hint">Weeks run Thursday to Wednesday, like the savings weeks. Each day is worth up to 100 pts, plus 50 for the Wednesday savings deposit. Tap a week to open it.</p></section>' +
+      '<p class="hint">Weeks run Thursday to Wednesday, like the savings weeks. Each day is worth up to 100 pts, plus 50 for the Wednesday savings deposit. Tap a week to jump to its breakdown.</p></section>' +
       '<section aria-labelledby="going-heading"><h2 id="going-heading" class="section-title">How it\'s going</h2>' +
       '<p class="pct" data-testid="overall">' + comp.pct + '%</p>' +
       '<p class="hint" data-testid="overall-detail">' + esc(detail) + '</p>' +
@@ -1830,6 +2057,7 @@
     if (iso < START || iso > END) return;
     selected = iso;
     followToday = iso === todayISO();
+    scoreWeek = null;
     freshKey = null;
     render();
     if (opts && opts.toChecklist) {
@@ -1842,6 +2070,7 @@
     selected = defaultSelected(todayISO());
     followToday = true;
     freshKey = null;
+    scoreWeek = null;
     render();
   }
 
@@ -1877,12 +2106,20 @@
   }
 
   function onAppClick(e) {
-    var el = e.target.closest('[data-check], [data-weekly], [data-pick], [data-open], [data-action], [data-tab], [data-edit], [data-mode], [data-wd], [data-emoji], [data-week]');
+    var el = e.target.closest('[data-check], [data-weekly], [data-pick], [data-open], [data-action], [data-tab], [data-edit], [data-mode], [data-wd], [data-emoji], [data-week], [data-week-pill], [data-week-step], [data-week-day]');
     if (!el || !app.contains(el)) return;
     if (el.dataset.check) { toggleDaily(el.dataset.check); return; }
     if (el.dataset.weekly) { toggleWeekly(el.dataset.weekly); return; }
     if (el.dataset.pick) { selectDay(el.dataset.pick); return; }
-    if (el.dataset.week) { var wk = el.dataset.week; var t = todayISO(); selectDay(t >= wk && t <= addDays(wk, 6) && t <= END ? t : wk); return; }
+    if (el.dataset.week) { showScoreWeek(el.dataset.week, true); return; }
+    if (el.dataset.weekPill) { showScoreWeek(el.dataset.weekPill, false); return; }
+    if (el.dataset.weekStep) {
+      var wks = trackerWeeks();
+      var ni = viewedWeekIndex(wks) + (+el.dataset.weekStep);
+      if (ni >= 0 && ni < wks.length) showScoreWeek(wks[ni].start, false);
+      return;
+    }
+    if (el.dataset.weekDay) { selectDay(el.dataset.weekDay, { toChecklist: true }); return; }
     if (el.dataset.open) { selectDay(el.dataset.open, { toChecklist: true }); return; }
     if (el.dataset.tab) { tab = el.dataset.tab; render(); window.scrollTo(0, 0); return; }
     if (el.dataset.edit) { startEdit(el.dataset.edit); return; }
@@ -1963,6 +2200,9 @@
   if (reminderToast) toast(reminderToast);
   scheduleDateRefresh();
   app.addEventListener('click', onAppClick);
+  app.addEventListener('toggle', function (e) {
+    if (e.target && e.target.classList && e.target.classList.contains('wbreak')) habitBreakOpen = e.target.open;
+  }, true);
   app.addEventListener('input', function (e) {
     if (!form) return;
     if (e.target.id === 'habit-name') form.name = e.target.value;
