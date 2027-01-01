@@ -1,7 +1,7 @@
 {
   "name": "Ayo Habits",
   "short_name": "Habits",
-  "description": "Daily habits for December 10–31, 2026.",
+  "description": "Daily habits for January 1–31, 2027.",
   "start_url": "index.html",
   "scope": "./",
   "display": "standalone",

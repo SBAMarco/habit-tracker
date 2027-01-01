@@ -379,7 +379,7 @@
   .grid-scroll { overflow-x: auto; max-width: 100%; overscroll-behavior-x: contain; }
   .grid {
     display: grid;
-    grid-template-columns: 92px repeat(22, 28px);
+    grid-template-columns: 92px repeat(31, 28px);
     grid-auto-rows: 30px;
     gap: 4px;
     width: max-content;
@@ -646,25 +646,27 @@
   </dialog>
 <script>
 (function () {
-  var STORAGE_KEY = 'ayo-habits-v1';
-  var START = '2026-12-10';
-  var END = '2026-12-31';
-  var NEW_YEAR = '2027-01-01';
+  var STORAGE_KEY = 'ayo-habits-v2';
+  var LEGACY_STORAGE_KEY = 'ayo-habits-v1';
+  var START = '2027-01-01';
+  var END = '2027-01-31';
+  var CYCLE_END = '2027-02-01';
+  var WINDOW_DAYS = 31;
   var WEEKLY_LABEL = 'Put away $690-700';
   var HABITS = [
     { id: 'meditate', label: '5-10 min no-phone meditation when I wake up', short: 'Meditate' },
     { id: 'bank', label: 'Check bank accounts', short: 'Bank' },
     { id: 'gym', label: 'Gym / training', short: 'Gym' },
     { id: 'read', label: 'Read one page of a book', short: 'Read' },
-    { id: 'cook', label: 'Home-cooked meal', short: 'Cook' },
+    { id: 'skipout', label: 'Skip eating out (no restaurants or convenience-store food)', short: 'Skip out' },
     { id: 'clean', label: 'Stay clean', short: 'Clean' },
-    { id: 'mission', label: 'Read mission statement', short: 'Mission', emoji: '📜', from: '2026-12-14' }
+    { id: 'mission', label: 'Read mission statement', short: 'Mission', emoji: '📜' }
   ];
   var SAVINGS = [
-    { date: '2026-12-09', weekStart: '2026-12-03' },
-    { date: '2026-12-16', weekStart: '2026-12-10' },
-    { date: '2026-12-23', weekStart: '2026-12-17' },
-    { date: '2026-12-30', weekStart: '2026-12-24' }
+    { date: '2027-01-06', weekStart: '2027-01-01' },
+    { date: '2027-01-13', weekStart: '2027-01-07' },
+    { date: '2027-01-20', weekStart: '2027-01-14' },
+    { date: '2027-01-27', weekStart: '2027-01-21' }
   ];
   var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   var MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -687,7 +689,6 @@
   var formError = '';
 
   // ---- Habits: built-in + custom (build habit-add-v2) ----
-  var MISSION_FROM = '2026-12-14';
   var HABIT_POOL = 60;
   var PERFECT_BONUS = 40;
   var ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
@@ -842,7 +843,7 @@
 
   function windowDay(today) {
     if (today < START) return 0;
-    if (today > END) return 22;
+    if (today > END) return WINDOW_DAYS;
     return daysBetween(START, today) + 1;
   }
 
@@ -851,15 +852,15 @@
       var n = daysBetween(today, START);
       return n === 1 ? 'Starts tomorrow' : 'Starts in ' + n + ' days';
     }
-    return 'Day ' + windowDay(today) + ' of 22';
+    return 'Day ' + windowDay(today) + ' of ' + WINDOW_DAYS;
   }
 
   function countdownText(today) {
-    var n = daysBetween(today, NEW_YEAR);
-    if (n > 1) return n + ' days until New Year';
-    if (n === 1) return '1 day until New Year';
-    if (n === 0) return '0 days until New Year';
-    return 'New Year';
+    var n = daysBetween(today, CYCLE_END);
+    if (n > 1) return n + ' days until February';
+    if (n === 1) return '1 day until February';
+    if (n === 0) return '0 days until February';
+    return 'February';
   }
 
   function defaultSelected(today) {
@@ -914,7 +915,7 @@
   function perfectStreakDays(today) {
     var n = 0;
     var d = addDays(today, -1);
-    while (n < 22 && d >= START && d <= END) {
+    while (n < WINDOW_DAYS && d >= START && d <= END) {
       if (!isPerfectDay(d)) break;
       n++;
       d = addDays(d, -1);
@@ -1029,16 +1030,7 @@
   }
 
   function seed() {
-    var dec10 = {};
-    for (var i = 0; i < HABITS.length; i++) dec10[HABITS[i].id] = true;
-    return {
-      version: 1,
-      daily: {
-        '2026-12-10': dec10,
-        '2026-12-11': { meditate: true }
-      },
-      weekly: { '2026-12-09': true }
-    };
+    return { version: 1, daily: {}, weekly: {}, custom: [] };
   }
 
   function parseData(data) {
@@ -1098,7 +1090,7 @@
     for (var d = 0; d < dates.length; d++) {
       var date = dates[d];
       if (!splitISO(date) || date < START || date > END) {
-        return { error: 'Daily date ' + date + ' is outside Dec 10–31, 2026.' };
+        return { error: 'Daily date ' + date + ' is outside Jan 1–31, 2027.' };
       }
       var row = dailyIn[date];
       if (!row || typeof row !== 'object' || Array.isArray(row)) {
@@ -1173,6 +1165,22 @@
     }
   }
 
+  function migrateLegacy() {
+    var raw;
+    try { raw = localStorage.getItem(LEGACY_STORAGE_KEY); }
+    catch (e) { return seed(); }
+    if (raw == null) return seed();
+    var data;
+    try { data = JSON.parse(raw); }
+    catch (e) { return seed(); }
+    var custom = [];
+    if (data && Array.isArray(data.custom)) {
+      var parsed = parseData({ version: 1, daily: {}, weekly: {}, custom: data.custom });
+      if (!parsed.error && parsed.state.custom) custom = parsed.state.custom;
+    }
+    return { version: 1, daily: {}, weekly: {}, custom: custom };
+  }
+
   function load() {
     var raw;
     try { raw = localStorage.getItem(STORAGE_KEY); }
@@ -1182,7 +1190,7 @@
       return;
     }
     if (raw == null) {
-      state = seed();
+      state = migrateLegacy();
       persist();
       return;
     }
@@ -1219,7 +1227,7 @@
     { keys: ['bank'], kind: 'daily', id: 'bank' },
     { keys: ['gym', 'workout'], kind: 'daily', id: 'gym' },
     { keys: ['read'], kind: 'daily', id: 'read' },
-    { keys: ['cook', 'meal'], kind: 'daily', id: 'cook' },
+    { keys: ['eating out', 'eat out', 'skip out', 'restaurant', 'convenience'], kind: 'daily', id: 'skipout' },
     { keys: ['porn', 'clean'], kind: 'daily', id: 'clean' },
     { keys: ['sav', 'deposit'], kind: 'weekly' }
   ];
@@ -1354,8 +1362,7 @@
     if (weeklyShownBig(item, today, on)) return '';
     var open = today >= item.weekStart;
     var note;
-    if (item.date === '2026-12-09' && on) note = 'Done before this window';
-    else if (!open) note = 'Starts ' + shortDate(item.weekStart);
+    if (!open) note = 'Starts ' + shortDate(item.weekStart);
     else if (on) note = 'Done';
     else note = 'Due ' + shortDate(item.date);
     var p = splitISO(item.date);
@@ -1392,7 +1399,10 @@
 
   function gridHTML(today) {
     var days = eachDay(START, END);
-    var savings = { '2026-12-16': true, '2026-12-23': true, '2026-12-30': true };
+    var savings = {};
+    for (var s = 0; s < SAVINGS.length; s++) {
+      if (SAVINGS[s].date >= START && SAVINGS[s].date <= END) savings[SAVINGS[s].date] = true;
+    }
     var html = '<div class="gcorner"></div>';
     for (var i = 0; i < days.length; i++) {
       var date = days[i];
@@ -1934,7 +1944,7 @@
     }
     var detail = comp.total
       ? 'Overall completion, ' + comp.done + ' of ' + comp.total + ' daily checks'
-      : 'Overall completion starts December 10';
+      : 'Overall completion starts January 1';
     var banner = memoryOnly ? '<p class="banner">This browser is not saving data. Checks will disappear when you leave.</p>' : '';
     var tabs = '<nav class="tabs" role="tablist" aria-label="Sections">' +
       '<button type="button" class="tab' + (tab === 'today' ? ' is-active' : '') + '" role="tab" aria-selected="' + (tab === 'today') + '" data-tab="today">Today</button>' +
@@ -1967,7 +1977,7 @@
       '<section aria-labelledby="savings-heading"><h2 id="savings-heading" class="section-title">Savings</h2>' +
       '<p class="hint">Mark the Wednesday deposit any day that week.</p>' +
       '<div class="card">' + featured + minis + '</div></section>' +
-      '<section aria-labelledby="grid-heading"><h2 id="grid-heading" class="section-title">December</h2>' +
+      '<section aria-labelledby="grid-heading"><h2 id="grid-heading" class="section-title">January</h2>' +
       '<div class="card grid-card"><div class="grid-scroll"><div class="grid">' + gridHTML(today) + '</div></div></div>' +
       '<p class="hint">Tap a day to open it. A dot marks a savings Wednesday. Days ahead stay closed.</p></section>' +
       '<section aria-labelledby="weeks-heading"><h2 id="weeks-heading" class="section-title">Weekly scores</h2>' +
